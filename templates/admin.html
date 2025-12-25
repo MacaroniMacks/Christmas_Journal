@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Santa's Workshop | Admin</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='index.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+    <style>
+        .admin-container { max-width: 900px; margin: 40px auto; position: relative; z-index: 10; }
+        .tabs { display: flex; gap: 15px; margin-bottom: 25px; justify-content: center; }
+        .tab-btn { background: rgba(255, 255, 255, 0.1); color: #d4af37; padding: 12px 25px; border: 2px solid #d4af37; border-radius: 50px; cursor: pointer; font-weight: bold; transition: 0.3s; font-family: 'Gaegu', cursive; font-size: 1.2em; }
+        .tab-btn.active { background: #d4af37; color: #1a1f3a; box-shadow: 0 0 15px rgba(212, 175, 55, 0.4); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Table */
+        .table-wrapper { background: rgba(0,0,0,0.4); border-radius: 20px; padding: 20px; border: 1px solid rgba(212, 175, 55, 0.2); overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid rgba(212, 175, 55, 0.1); }
+        th { color: #d4af37; font-family: 'Gaegu', cursive; font-size: 1.4em; }
+        td { color: #f4e4c1; font-family: 'Georgia', serif; }
+        .action-btns { display: flex; gap: 8px; }
+        .btn-edit { color: #81d4fa; text-decoration: none; font-size: 0.9em; border: 1px solid #81d4fa; padding: 6px 12px; border-radius: 8px; transition: 0.3s; background: transparent; cursor: pointer; }
+        .btn-edit:hover { background: #81d4fa; color: #1a1f3a; }
+        .btn-delete { color: #ff4d4d; text-decoration: none; font-size: 0.9em; border: 1px solid #ff4d4d; padding: 6px 12px; border-radius: 8px; transition: 0.3s; }
+        .btn-delete:hover { background: #ff4d4d; color: white; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); backdrop-filter: blur(5px); overflow-y: auto; }
+        .modal-content { background: #2d1b3d; margin: 2% auto; padding: 30px; border: 2px solid #d4af37; width: 95%; min-width: 1200px; border-radius: 20px; position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.8); }
+        .close-modal { position: absolute; right: 20px; top: 10px; color: #d4af37; font-size: 40px; cursor: pointer; }
+        .preview-frame { width: 100%; border: none; height: 75vh; min-height: 500px; border-radius: 12px; background: white; }
+        
+        #editForm { display: grid; grid-template-columns: 1fr 2fr; gap: 25px; align-items: start; }
+        #editForm .btn-upload { grid-column: span 2; margin-top: 10px; }
+        .hidden-input { display: none; }
+    </style>
+</head>
+<body>
+    <header><h1>🎁 Santa's Control Panel 🎁</h1></header>
+
+    <div class="admin-container">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="openTab(event, 'create')">Create New Card</button>
+            <button class="tab-btn" onclick="openTab(event, 'manage')">Manage Existing</button>
+        </div>
+
+        <div id="create" class="tab-content active">
+            <div class="admin-card">
+                <form action="/admin?pw=max123" method="POST" enctype="multipart/form-data">
+                    <div class="form-group">
+                        <label>Friend's Name</label>
+                        <input type="text" name="name" placeholder="Who is this for?" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Unique Access Code</label>
+                        <input type="text" name="code" placeholder="e.g. bestie2025" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Special Message</label>
+                        <textarea name="message" rows="5" placeholder="Write your Christmas message here..." required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Memories (Photos)</label>
+                        <div class="file-upload-wrapper">
+                            <input type="file" name="photos" id="photos-input" multiple accept="image/*" class="hidden-input">
+                            <label for="photos-input" class="custom-file-btn">📸 Select Images</label>
+                            <p id="file-count" style="text-align: center; margin-top: 10px; color: #d4af37; font-family: 'Gaegu', cursive;"></p>
+                            <div id="preview-container" class="preview-grid"></div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-upload">✨ Create Card ✨</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="manage" class="tab-content">
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr><th>Name</th><th>Code</th><th>Status</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for friend in all_friends %}
+                        <tr>
+                            <td>{{ friend.name }}</td>
+                            <td><code>{{ friend.code }}</code></td>
+                            <td>🖼️ {{ friend.images|length }} images</td>
+                            <td class="action-btns">
+                                <button class="btn-edit" 
+                                        data-code="{{ friend.code }}" 
+                                        data-name="{{ friend.name }}" 
+                                        data-message="{{ friend.message }}"
+                                        onclick="openPreview(this)">Preview / Edit</button>
+                                <a href="/delete/{{ friend.code }}?pw=max123" class="btn-delete" onclick="return confirm('Delete this card?')">Delete</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="previewModal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal()">&times;</span>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 15px; align-items: center;">
+                <h2 id="modalTitle" style="color: #d4af37; font-family: 'Gaegu', cursive; margin: 0;">Live Preview</h2>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn-edit" id="saveLayoutBtn" onclick="saveLayoutFromAdmin()" style="border-color: #d4af37; color: #d4af37; padding: 10px 20px; font-size: 1.1em; font-weight: bold;">
+                        💾 Save Layout
+                    </button>
+                    <button class="btn-edit" id="toggleEditBtn" onclick="toggleEditMode()" style="padding: 10px 20px;">
+                        ✏️ Edit Text
+                    </button>
+                </div>
+            </div>
+            <div id="previewContainer" style="display: block;">
+                <iframe id="previewFrame" class="preview-frame" src=""></iframe>
+            </div>
+            <div id="editContainer" style="display: none;">
+                <form id="editForm" method="POST" action="">
+                    <div class="form-group">
+                        <label>Friend's Name</label>
+                        <input type="text" name="name" id="editName" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Special Message</label>
+                        <textarea name="message" id="editMessage" rows="10" required></textarea>
+                    </div>
+                    <button type="submit" class="btn-upload">✨ Save and Apply Changes ✨</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentEditingCode = "";
+
+        function openTab(evt, tabName) {
+            let i, tabcontent, tablinks;
+            tabcontent = document.getElementsByClassName("tab-content");
+            for (i = 0; i < tabcontent.length; i++) { tabcontent[i].classList.remove("active"); }
+            tablinks = document.getElementsByClassName("tab-btn");
+            for (i = 0; i < tablinks.length; i++) { tablinks[i].classList.remove("active"); }
+            document.getElementById(tabName).classList.add("active");
+            evt.currentTarget.classList.add("active");
+        }
+
+        function openPreview(btn) {
+            const code = btn.getAttribute('data-code');
+            const name = btn.getAttribute('data-name');
+            const message = btn.getAttribute('data-message');
+            
+            currentEditingCode = code;
+            const iframe = document.getElementById('previewFrame');
+            iframe.src = "/c/" + code; 
+            
+            document.getElementById('editName').value = name;
+            document.getElementById('editMessage').value = message;
+            document.getElementById('editForm').action = "/update_text/" + code + "?pw=max123";
+
+            document.getElementById('previewContainer').style.display = "block";
+            document.getElementById('editContainer').style.display = "none";
+            document.getElementById('modalTitle').innerText = "Live Preview";
+            document.getElementById('toggleEditBtn').innerText = "✏️ Edit Text";
+            document.getElementById('previewModal').style.display = "block";
+            document.body.style.overflow = "hidden";
+        }
+
+        function toggleEditMode() {
+            const preview = document.getElementById('previewContainer');
+            const edit = document.getElementById('editContainer');
+            const title = document.getElementById('modalTitle');
+            const btn = document.getElementById('toggleEditBtn');
+
+            if (preview.style.display === "block") {
+                preview.style.display = "none";
+                edit.style.display = "block";
+                title.innerText = "Edit Details";
+                btn.innerText = "👁️ View Preview";
+            } else {
+                preview.style.display = "block";
+                edit.style.display = "none";
+                title.innerText = "Live Preview";
+                btn.innerText = "✏️ Edit Text";
+                document.getElementById('previewFrame').src = "/c/" + currentEditingCode;
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('previewModal').style.display = "none";
+            document.getElementById('previewFrame').src = "";
+            document.body.style.overflow = "auto";
+        }
+
+        // --- THE SAVE LAYOUT LOGIC ---
+        function saveLayoutFromAdmin() {
+            const iframe = document.getElementById('previewFrame');
+            // Check if iframe has the helper function
+            if (iframe.contentWindow && iframe.contentWindow.getLayoutData) {
+                const layoutData = iframe.contentWindow.getLayoutData();
+                const btn = document.getElementById('saveLayoutBtn');
+                const originalText = btn.innerText;
+                
+                btn.innerText = "⏳ Saving...";
+
+                fetch(`/save_layout/${currentEditingCode}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ layout: layoutData })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if(data.status === 'success') {
+                        btn.innerText = "✅ Saved!";
+                        btn.style.borderColor = "#4CAF50";
+                        btn.style.color = "#4CAF50";
+                        setTimeout(() => { 
+                            btn.innerText = originalText; 
+                            btn.style.borderColor = "#d4af37";
+                            btn.style.color = "#d4af37";
+                        }, 2000);
+                    } else {
+                        alert("Error saving: " + data.message);
+                    }
+                })
+                .catch(err => console.error('Error:', err));
+            } else {
+                alert("Wait for the preview to load fully before saving.");
+            }
+        }
+
+        // --- File Upload Logic ---
+        let selectedFiles = [];
+        document.getElementById('photos-input').addEventListener('change', function(e) {
+            const files = Array.from(e.target.files);
+            files.forEach(file => {
+                if (!selectedFiles.some(f => f.name === file.name)) {
+                    selectedFiles.push(file);
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        const container = document.getElementById('preview-container');
+                        const div = document.createElement('div');
+                        div.className = 'preview-item';
+                        div.setAttribute('data-name', file.name); 
+                        div.innerHTML = `<img src="${event.target.result}"><div class="remove-btn" onclick="removeFile('${file.name}')">×</div>`;
+                        container.appendChild(div);
+                    }
+                    reader.readAsDataURL(file);
+                }
+            });
+            updateInputFiles();
+        });
+
+        function removeFile(fileName) {
+            selectedFiles = selectedFiles.filter(f => f.name !== fileName);
+            const item = document.querySelector(`.preview-item[data-name="${fileName}"]`);
+            if (item) item.remove();
+            updateInputFiles();
+        }
+
+        function updateInputFiles() {
+            const input = document.getElementById('photos-input');
+            const dataTransfer = new DataTransfer();
+            selectedFiles.forEach(file => dataTransfer.items.add(file));
+            input.files = dataTransfer.files;
+            document.getElementById('file-count').textContent = selectedFiles.length > 0 ? selectedFiles.length + " photos ready" : "";
+        }
+    </script>
+</body>
+</html>

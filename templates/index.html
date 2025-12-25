@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎄 Merry Christmas 🎄</title>
+    <link rel="stylesheet" href="../static/index.css">
+</head>
+<body>
+    <!-- Ornament Decorations -->
+    <div class="ornament" style="top: 10%; left: 5%;">🔴</div>
+    <div class="ornament" style="top: 20%; right: 8%;">🔵</div>
+    <div class="ornament" style="top: 70%; right: 12%;">🎁</div>
+    <div class="ornament" style="top: 15%; left: 15%;">⭐</div>
+    <div class="ornament" style="top: 35%; right: 5%;">🔴</div>
+    <div class="ornament" style="top: 45%; left: 8%;">🎁</div>
+    <div class="ornament" style="top: 55%; right: 18%;">🔵</div>
+    <div class="ornament" style="top: 65%; left: 12%;">⭐</div>
+    <div class="ornament" style="top: 80%; right: 6%;">🎁</div>
+    <div class="ornament" style="top: 25%; left: 20%;">🔵</div>
+    <div class="ornament" style="top: 50%; right: 25%;">🔴</div>
+    <div class="ornament" style="top: 75%; left: 18%;">🎁</div>
+    <div class="ornament" style="top: 30%; right: 15%;">⭐</div>
+    <div class="ornament" style="top: 85%; left: 8%;">🔵</div>
+    <div class="ornament" style="top: 40%; left: 3%;">🔴</div>
+    <div class="ornament" style="top: 60%; right: 10%;">⭐</div>
+
+    <header>
+        <h1>🎄 Merry Christmas! 🎄</h1>
+    </header>
+
+    <div class="container">
+    <section class="secret-section">
+        <h2>🎁 Enter your Special Code 🎁</h2>
+        <form action="/" method="POST">
+            <div class="input-wrapper">
+                <input type="text" name="secret_code" class="secret-input" placeholder="Type your secret code here...">
+            </div>
+            <button type="submit" style="display:none"></button> 
+        </form>
+    </section>
+</div>
+
+    <footer>
+        <p>✨ Max really really appreciates you ... or something..... ✨</p>
+        <p style="margin-top: 10px;">At least I have better luck with friends than women</p>
+        <p style="margin-top: 10px;">And I'll never be sorry for the way that I love</p>
+    </footer>
+
+    <script>
+        // Create snowflakes
+        function createSnowflake() {
+            const snowflake = document.createElement('div');
+            snowflake.classList.add('snowflake');
+            snowflake.innerHTML = '❄';
+            snowflake.style.left = Math.random() * 100 + 'vw';
+            snowflake.style.animationDuration = Math.random() * 3 + 5 + 's';
+            snowflake.style.opacity = Math.random();
+            snowflake.style.fontSize = (Math.random() * 1 + 0.5) + 'em';
+            
+            document.body.appendChild(snowflake);
+            
+            setTimeout(() => {
+                snowflake.remove();
+            }, 8000);
+        }
+
+        // Generate snowflakes periodically
+        setInterval(createSnowflake, 200);
+        
+        // Create initial batch
+        for (let i = 0; i < 20; i++) {
+            setTimeout(createSnowflake, i * 100);
+        }
+    </script>
+</body>
+</html>
+      

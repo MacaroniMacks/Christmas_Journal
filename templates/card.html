@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>For {{ data.name }} 🎄</title>
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../static/index.css">
+    <link rel="stylesheet" href="../static/card.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+
+    <style>
+        /* SCROLLING ENABLED */
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden; 
+            overflow-y: auto; 
+            background-color: #2c3e50; 
+        }
+
+        /* --- CSS ANIMATIONS --- */
+        @keyframes gentle-sway {
+            0%, 100% { rotate: -0.5deg; }
+            50% { rotate: 0.5deg; }
+        }
+
+        .message-content {
+            animation: gentle-sway 6s ease-in-out infinite;
+        }
+
+        /* --- CAPTURE FREEZE --- */
+        /* When the body has 'is-capturing' class, freeze CSS animations */
+        body.is-capturing * {
+            animation-play-state: paused !important;
+        }
+        
+        /* Ensure scroll is flat during capture so text isn't blurry */
+        body.is-capturing .message-content {
+             rotate: 0deg !important;
+        }
+
+        /* Snow Styling */
+        .snowflake {
+            position: fixed;
+            top: -20px;
+            color: #fff;
+            user-select: none;
+            pointer-events: none;
+            z-index: 9999;
+            text-shadow: 0 0 5px rgba(255,255,255,0.8);
+            transition: opacity 0.3s; 
+        }
+
+        /* Save Button Style */
+        #save-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #ff4757;
+            color: white;
+            border: 2px solid white;
+            padding: 10px 15px;
+            font-family: 'Gaegu', cursive;
+            font-size: 1.2rem;
+            cursor: pointer;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            z-index: 1000;
+            transition: transform 0.2s;
+        }
+        #save-btn:hover {
+            transform: scale(1.05);
+            background: #ff6b81;
+        }
+
+        /* Loading Overlay */
+        #loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 9999;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-family: 'Gaegu', cursive;
+            font-size: 2rem;
+        }
+    </style>
+</head>
+<body>
+
+    <button id="save-btn" onclick="savePageAsPng()">📸 Save as Image</button>
+
+    <div id="loading-overlay" data-html2canvas-ignore="true">
+        <div>🎅 Taking photo...</div>
+        <div style="font-size: 1rem; margin-top: 10px;">(Say cheese!)</div>
+    </div>
+
+    <script>
+        // 1. Pass Data from Flask
+        const SAVED_LAYOUT = {{ data.layout_config|tojson if data.layout_config else 'null' }};
+        let globalZIndex = 100;
+
+        // --- 1. SNOW LOGIC ---
+        const snowflakes = [];
+        let animationTime = 0; 
+
+        function spawnSnowflake() {
+            // Don't spawn if capturing
+            if (document.body.classList.contains('is-capturing')) return;
+
+            const el = document.createElement('div');
+            el.classList.add('snowflake');
+            el.innerHTML = '❄';
+            el.style.left = Math.random() * 100 + 'vw';
+            el.style.fontSize = (Math.random() * 1.5 + 0.8) + 'em';
+            el.style.opacity = Math.random();
+            document.body.appendChild(el);
+
+            snowflakes.push({
+                element: el,
+                y: -50,
+                speed: Math.random() * 1.5 + 0.5,
+                xSwing: Math.random() * 20,
+                step: Math.random() * 100
+            });
+        }
+
+        // --- 2. THE GAME LOOP ---
+        function animationLoop() {
+            // If capturing, pause visual updates. Snow will freeze in place.
+            if (document.body.classList.contains('is-capturing')) {
+                 // Reset polaroids to base position for clean shot
+                 const frames = document.querySelectorAll('.photo-frame');
+                 frames.forEach(frame => {
+                    const x = parseFloat(frame.getAttribute('data-x')) || 0;
+                    const y = parseFloat(frame.getAttribute('data-y')) || 0;
+                    const angle = parseFloat(frame.getAttribute('data-angle')) || 0;
+                    const scale = parseFloat(frame.getAttribute('data-scale')) || 1;
+                    frame.style.transform = `translate(${x}px, ${y}px) rotate(${angle}deg) scale(${scale})`;
+                 });
+                 requestAnimationFrame(animationLoop);
+                 return; // Exit loop so snow doesn't move
+            }
+
+            animationTime += 0.02;
+
+            // A. Move Snow
+            for (let i = 0; i < snowflakes.length; i++) {
+                const flake = snowflakes[i];
+                flake.y += flake.speed;
+                flake.step += 0.02; 
+                const xOffset = Math.sin(flake.step) * 10;
+                flake.element.style.transform = `translate(${xOffset}px, ${flake.y}px)`;
+                if (flake.y > window.innerHeight + 50) {
+                    flake.element.remove();
+                    snowflakes.splice(i, 1);
+                    i--;
+                }
+            }
+
+            // B. Float Frames
+            const frames = document.querySelectorAll('.photo-frame');
+            frames.forEach((frame, index) => {
+                if (frame.classList.contains('is-dragging')) return;
+                const x = parseFloat(frame.getAttribute('data-x')) || 0;
+                const y = parseFloat(frame.getAttribute('data-y')) || 0;
+                const angle = parseFloat(frame.getAttribute('data-angle')) || 0;
+                const scale = parseFloat(frame.getAttribute('data-scale')) || 1;
+
+                const offset = index * 135; 
+                const floatY = Math.sin(animationTime + offset) * 4; 
+                const floatRot = Math.cos(animationTime * 0.5 + offset) * 0.5; 
+
+                frame.style.transform = `translate(${x}px, ${y + floatY}px) rotate(${angle + floatRot}deg) scale(${scale})`;
+            });
+
+            requestAnimationFrame(animationLoop);
+        }
+
+        setInterval(spawnSnowflake, 300); 
+        animationLoop();
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const frames = document.querySelectorAll('.photo-frame');
+            const gallery = document.getElementById('gallery');
+            const galleryWidth = gallery.offsetWidth;
+            const photoWidth = 280; 
+            const photoHeight = 360; 
+
+            // --- INITIAL SETUP ---
+            frames.forEach((frame, index) => {
+                let xPos, yPos, angle, scale, zIndex;
+
+                if (SAVED_LAYOUT && SAVED_LAYOUT[index]) {
+                    const data = SAVED_LAYOUT[index];
+                    xPos = data.x;
+                    yPos = data.y;
+                    angle = data.angle;
+                    scale = data.scale;
+                    zIndex = data.zIndex || (index + 20);
+                    if (zIndex > globalZIndex) globalZIndex = zIndex;
+                } else {
+                    const totalPhotos = frames.length;
+                    const galleryHeight = gallery.offsetHeight;
+                    if (totalPhotos > 1) {
+                        xPos = index * ((galleryWidth - photoWidth) / (totalPhotos - 1));
+                    } else {
+                        xPos = (galleryWidth - photoWidth) / 2;
+                    }
+                    yPos = (galleryHeight - photoHeight) / 2 + ((Math.random() * 40) - 20);
+                    angle = (Math.random() * 10) - 5;
+                    scale = 1;
+                    zIndex = index + 20;
+                }
+
+                frame.style.zIndex = zIndex;
+                frame.setAttribute('data-x', xPos);
+                frame.setAttribute('data-y', yPos);
+                frame.setAttribute('data-angle', angle);
+                frame.setAttribute('data-scale', scale);
+
+                frame.addEventListener('mousedown', () => bringToFront(frame));
+                frame.addEventListener('touchstart', () => bringToFront(frame));
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.photo-frame')) {
+                    document.querySelectorAll('.photo-frame.selected').forEach(el => el.classList.remove('selected'));
+                    return;
+                }
+                const frame = e.target.closest('.photo-frame');
+                if (frame) {
+                    document.querySelectorAll('.photo-frame.selected').forEach(el => {
+                        if (el !== frame) el.classList.remove('selected');
+                    });
+                    frame.classList.add('selected');
+                    bringToFront(frame);
+                }
+            });
+
+            // --- INTERACTION LOGIC ---
+            interact('.photo-frame').draggable({
+                ignoreFrom: '.resize-handle, .rotate-knob',
+                listeners: {
+                    start(event) { 
+                        bringToFront(event.target); 
+                        event.target.classList.add('is-dragging'); 
+                    },
+                    move(event) {
+                        const target = event.target;
+                        const x = (parseFloat(target.getAttribute('data-x')) || 0) + event.dx;
+                        const y = (parseFloat(target.getAttribute('data-y')) || 0) + event.dy;
+                        target.setAttribute('data-x', x);
+                        target.setAttribute('data-y', y);
+                        // Force update immediately for responsiveness
+                        const angle = parseFloat(target.getAttribute('data-angle')) || 0;
+                        const scale = parseFloat(target.getAttribute('data-scale')) || 1;
+                        target.style.transform = `translate(${x}px, ${y}px) rotate(${angle}deg) scale(${scale})`;
+                    },
+                    end(event) {
+                        event.target.classList.remove('is-dragging'); 
+                    }
+                }
+            });
+
+            interact('.rotate-knob').draggable({
+                onstart: function(event) {
+                    const frame = event.target.closest('.photo-frame');
+                    frame.classList.add('is-dragging');
+                    const rect = frame.getBoundingClientRect();
+                    frame.setAttribute('data-center-x', rect.left + rect.width / 2);
+                    frame.setAttribute('data-center-y', rect.top + rect.height / 2);
+                },
+                onmove: function(event) {
+                    const frame = event.target.closest('.photo-frame');
+                    const cx = parseFloat(frame.getAttribute('data-center-x'));
+                    const cy = parseFloat(frame.getAttribute('data-center-y'));
+                    const angleRad = Math.atan2(event.client.y - cy, event.client.x - cx);
+                    const angleDeg = angleRad * (180 / Math.PI) + 90;
+                    frame.setAttribute('data-angle', angleDeg);
+                    
+                    // Force update
+                    const x = parseFloat(frame.getAttribute('data-x')) || 0;
+                    const y = parseFloat(frame.getAttribute('data-y')) || 0;
+                    const scale = parseFloat(frame.getAttribute('data-scale')) || 1;
+                    frame.style.transform = `translate(${x}px, ${y}px) rotate(${angleDeg}deg) scale(${scale})`;
+                },
+                onend: function(event) {
+                    event.target.closest('.photo-frame').classList.remove('is-dragging');
+                }
+            });
+
+            interact('.resize-handle').draggable({
+                onstart: function(event) {
+                    const handle = event.target;
+                    const frame = handle.closest('.photo-frame');
+                    frame.classList.add('is-dragging');
+                    const rect = frame.getBoundingClientRect();
+                    const cx = rect.left + rect.width / 2;
+                    const cy = rect.top + rect.height / 2;
+                    const distStart = Math.hypot(event.clientX - cx, event.clientY - cy);
+                    const scaleStart = parseFloat(frame.getAttribute('data-scale')) || 1;
+                    handle.setAttribute('data-center-x', cx);
+                    handle.setAttribute('data-center-y', cy);
+                    handle.setAttribute('data-dist-start', distStart);
+                    handle.setAttribute('data-scale-start', scaleStart);
+                },
+                onmove: function(event) {
+                    const handle = event.target;
+                    const frame = handle.closest('.photo-frame');
+                    const cx = parseFloat(handle.getAttribute('data-center-x'));
+                    const cy = parseFloat(handle.getAttribute('data-center-y'));
+                    const distStart = parseFloat(handle.getAttribute('data-dist-start'));
+                    const scaleStart = parseFloat(handle.getAttribute('data-scale-start'));
+                    const currentDist = Math.hypot(event.clientX - cx, event.clientY - cy);
+                    const newScale = Math.max(0.4, scaleStart * (currentDist / distStart));
+                    frame.setAttribute('data-scale', newScale);
+
+                    // Force update
+                    const x = parseFloat(frame.getAttribute('data-x')) || 0;
+                    const y = parseFloat(frame.getAttribute('data-y')) || 0;
+                    const angle = parseFloat(frame.getAttribute('data-angle')) || 0;
+                    frame.style.transform = `translate(${x}px, ${y}px) rotate(${angle}deg) scale(${newScale})`;
+                },
+                onend: function(event) {
+                    event.target.closest('.photo-frame').classList.remove('is-dragging');
+                }
+            });
+        });
+
+        function bringToFront(el) {
+            globalZIndex++;
+            el.style.zIndex = globalZIndex;
+        }
+
+        // --- PNG SAVING LOGIC ---
+        async function savePageAsPng() {
+            const btn = document.getElementById('save-btn');
+            const loader = document.getElementById('loading-overlay');
+            
+            window.scrollTo(0,0); 
+            btn.style.display = 'none';
+            loader.style.display = 'flex';
+            
+            // 1. FREEZE EVERYTHING & EXPAND PAGE
+            document.body.classList.add('is-capturing');
+            
+            const originalHtmlOverflow = document.documentElement.style.overflow;
+            const originalBodyOverflow = document.body.style.overflow;
+            const originalBodyHeight = document.body.style.height;
+
+            document.documentElement.style.overflow = 'visible';
+            document.body.style.overflow = 'visible';
+            document.body.style.height = 'auto';
+
+            // Wait 1s for layout to expand and animations to freeze
+            await new Promise(r => setTimeout(r, 1000));
+
+            // 2. TAKE THE HIGH-RES PHOTO
+            const canvas = await html2canvas(document.documentElement, {
+                useCORS: true,       
+                allowTaint: true,
+                backgroundColor: '#2c3e50',
+                scale: 2, // 2x scale for crisp RETINA quality
+                scrollX: 0,
+                scrollY: 0,
+                ignoreElements: (element) => element.id === 'loading-overlay'
+            });
+            
+            // 3. DOWNLOAD IT
+            const link = document.createElement('a');
+            link.download = `christmas-card-${new Date().getTime()}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+            
+            // 4. CLEANUP & UNFREEZE
+            loader.style.display = 'none';
+            btn.style.display = 'block';
+            document.documentElement.style.overflow = originalHtmlOverflow;
+            document.body.style.overflow = originalBodyOverflow;
+            document.body.style.height = originalBodyHeight;
+            document.body.classList.remove('is-capturing');
+        }
+
+        window.getLayoutData = function() {
+            const frames = document.querySelectorAll('.photo-frame');
+            const layoutData = [];
+            frames.forEach((frame) => {
+                layoutData.push({
+                    x: parseFloat(frame.getAttribute('data-x')) || 0,
+                    y: parseFloat(frame.getAttribute('data-y')) || 0,
+                    angle: parseFloat(frame.getAttribute('data-angle')) || 0,
+                    scale: parseFloat(frame.getAttribute('data-scale')) || 1,
+                    zIndex: parseInt(frame.style.zIndex) || 20
+                });
+            });
+            return layoutData;
+        };
+    </script>
+
+    <header>
+        <h1>Merry Christmas, {{ data.name }}! 🎄</h1>
+        <div class="subtitle">With lots of love, from Max</div>
+    </header>
+
+    <div class="container">
+        <div class="gallery" id="gallery">
+            {% for img_url in data.images %}
+            <div class="photo-frame">
+                <div class="rotate-anchor"><div class="rotate-knob"></div></div>
+                <div class="resize-handle resize-nw"></div>
+                <div class="resize-handle resize-ne"></div>
+                <div class="resize-handle resize-sw"></div>
+                <div class="resize-handle resize-se"></div>
+
+                <div class="photo-inner">
+                    <img src="{{ img_url }}?v=1" alt="Memory" crossorigin="anonymous">
+                </div>
+                <div class="polaroid-caption">✨ 2025 ✨</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="message-content">{{ data.message }}</div>
+    </div>
+
+    <footer>
+        <p>✨ Stay awesome ✨</p>
+    </footer>
+</body>
+</html>

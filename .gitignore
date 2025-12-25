@@ -1,0 +1,21 @@
+# Virtual Environment
+venv/
+ENV/
+env/
+
+# Firebase/GCP Secret Keys (CRITICAL)
+serviceAccountKey.json
+*.json
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Flask Instance folder
+instance/
+.env

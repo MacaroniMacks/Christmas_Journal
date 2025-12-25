@@ -1,0 +1,269 @@
+/* --- Global Container --- */
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+    /* No side padding allows edge-to-edge scattering */
+    padding: 20px 0; 
+    position: relative;
+    z-index: 10;
+}
+
+/* --- Polaroid Gallery Area --- */
+.gallery {
+    position: relative;
+    display: block;
+    width: 100%;
+    /* Gives height for photos to exist in */
+    min-height: 450px; 
+    margin-top: 5px;
+    
+    box-sizing: border-box; 
+    /* Allows dragging slightly outside bounds without scrollbars */
+    overflow: visible; 
+}
+
+/* --- The Photo Frame --- */
+.photo-frame {
+    background: #ffffff;
+    padding: 15px 15px 60px 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    border: 1px solid #ddd;
+    
+    position: absolute;
+    width: 280px; 
+    
+    /* Base Z-Index: Sits above the parchment (5) */
+    z-index: 20; 
+    
+    /* Interaction settings */
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+    
+    /* Smooth shadow but INSTANT transform for fast dragging */
+    transition: box-shadow 0.2s ease, border 0.2s ease;
+    
+    /* Force GPU rendering for smoother drag */
+    will-change: transform;
+}
+
+/* Hover State */
+.photo-frame:hover {
+    z-index: 50; /* Bring slightly forward on hover */
+    box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+}
+
+/* Active Dragging State */
+.photo-frame:active {
+    cursor: grabbing;
+    z-index: 1001 !important; /* Highest priority while dragging */
+    box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+}
+
+/* --- SELECTION UI (Google Drawings Style) --- */
+
+/* Selected State - Visual border only (Z-index handled by JS) */
+.photo-frame.selected {
+    border: 2px solid #4285f4; /* Google Blue */
+}
+
+/* 1. Rotation Lollipop */
+.rotate-anchor {
+    position: absolute;
+    top: -40px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 2px;
+    height: 40px;
+    background-color: #4285f4;
+    display: none;
+}
+
+.rotate-knob {
+    position: absolute;
+    top: -10px;
+    left: -6px;
+    width: 12px;
+    height: 12px;
+    background-color: #4285f4;
+    border-radius: 50%;
+    cursor: grab;
+    border: 2px solid white;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+/* 2. Resize Corners */
+.resize-handle {
+    position: absolute;
+    width: 14px;  /* Made slightly larger to be easier to hit */
+    height: 14px;
+    background-color: #fff;
+    border: 2px solid #4285f4;
+    display: none;
+    z-index: 2000; 
+    
+    /* CRITICAL FIXES FOR CURSOR */
+    pointer-events: auto; /* Ensures the mouse sees this as a separate clickable object */
+    cursor: inherit; /* Should inherit from the specific corner classes below */
+}
+
+/* Corner Positions & Cursors */
+.resize-nw { top: -8px; left: -8px; cursor: nw-resize !important; }
+.resize-ne { top: -8px; right: -8px; cursor: ne-resize !important; }
+.resize-sw { bottom: -8px; left: -8px; cursor: sw-resize !important; }
+.resize-se { bottom: -8px; right: -8px; cursor: se-resize !important; }
+
+/* Show handles when selected */
+.photo-frame.selected .rotate-anchor,
+.photo-frame.selected .resize-handle {
+    display: block;
+}
+
+/* --- Inner Photo Content --- */
+.photo-inner {
+    width: 100%;
+    height: 280px; 
+    overflow: hidden;
+    background: #333;
+    pointer-events: none; /* Let clicks pass to the frame */
+}
+
+.photo-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: sepia(0.15) contrast(1.1);
+}
+
+.polaroid-caption {
+    position: absolute;
+    bottom: 15px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: 'Gaegu', cursive;
+    color: #8d6e63;
+    font-size: 1.5em;
+    font-weight: bold;
+    pointer-events: none;
+}
+
+/* Photo Rotations (Base state, overridden by JS) */
+.photo-frame:nth-child(odd) { transform: rotate(-3deg); }
+.photo-frame:nth-child(even) { transform: rotate(3deg); }
+
+
+/* --- Parchment Scroll --- */
+.message-content {
+    background: linear-gradient(135deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 50%), #e3c598;
+    padding: 60px 40px;
+    position: relative;
+    
+    /* EDITED: Reduced top margin from 80px to 30px */
+    margin: 10px auto 40px;
+    
+    max-width: 90%;
+    border-radius: 15px;
+    border: 6px solid #8d6e63;
+    box-shadow: inset 0 0 20px rgba(255,255,255,0.5), 0 10px 25px rgba(0,0,0,0.3);
+    font-family: 'Gaegu', cursive;
+    font-size: 2.2em;
+    line-height: 1.4;
+    text-align: center;
+    color: #b71c1c;
+    text-shadow: 1px 1px 0px rgba(255,255,255,0.8);
+    white-space: pre-wrap;
+    animation: gentleSway 5s ease-in-out infinite;
+    
+    /* Z-Index: 5 (Below photos which are 20+) */
+    z-index: 5;
+}
+
+.message-content::before, .message-content::after {
+    content: "❄ ❄ ❄";
+    position: absolute;
+    width: 104%;
+    height: 30px;
+    background: #ffffff;
+    left: -2%;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    color: #81d4fa;
+    border: 4px solid #8d6e63;
+}
+
+.message-content::before { top: -35px; border-radius: 20px 20px 5px 5px; }
+.message-content::after { bottom: -35px; border-radius: 5px 5px 20px 20px; }
+
+@keyframes gentleSway {
+    0%, 100% { transform: rotate(-1deg) translateY(0); }
+    50% { transform: rotate(1deg) translateY(-10px); }
+}
+
+/* --- Admin Styles --- */
+.admin-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 20px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+}
+
+.form-group label {
+    margin-bottom: 8px;
+    font-weight: bold;
+    color: #f4e4c1;
+}
+
+.form-group input, 
+.form-group textarea {
+    width: 100%;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid #d4af37;
+    border-radius: 8px;
+    color: white;
+}
+
+/* --- Horizontal Modal Layout --- */
+.modal-content {
+    background: #2d1b3d;
+    margin: 2% auto;
+    padding: 30px;
+    border: 2px solid #d4af37;
+    width: 85%;
+    max-width: 1200px;
+    border-radius: 20px;
+    position: relative;
+    box-shadow: 0 0 50px rgba(0,0,0,0.8);
+}
+
+.preview-frame {
+    width: 100%;
+    border: none;
+    height: 75vh;
+    min-height: 500px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+}
+
+#editForm {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 25px;
+    align-items: start;
+}
+
+#editForm .btn-upload {
+    grid-column: span 2;
+    margin-top: 10px;
+}
